@@ -106,6 +106,7 @@ nav button.on{color:var(--acc);border-top-color:var(--acc);font-weight:700}
   </div>
   <div class="calc" id="iCalc"></div>
   <button class="pri wide" id="addLine" style="margin-top:10px">+ أضف واحفظ</button>
+  <button class="wide" id="cancelEdit" style="margin-top:8px" hidden>إلغاء التعديل</button>
  </div>
  <div class="card">
   <h2>المستلم بهذا اليوم</h2>
@@ -193,21 +194,24 @@ function onSel(){const p=curItem();if(!p)return;const a=isArea(p.unit);$("areaBo
 let dimCm=true;
 function setDim(cm){dimCm=cm;$("uCm").classList.toggle("pri",cm);$("uM").classList.toggle("pri",!cm);$("lW").textContent=cm?"العرض (سم)":"العرض (م)";$("lH").textContent=cm?"الطول (سم)":"الطول (م)";calc()}
 $("uCm").onclick=()=>setDim(true);$("uM").onclick=()=>setDim(false);
-function lineFromInputs(){const p=curItem();if(!p)return null;if(isArea(p.unit)){const w=+$("iW").value,h=+$("iH").value,c=+$("iC").value||1;const k=dimCm?100:1,u=dimCm?"سم":"م";let q=0,det="";if(w&&h){q=(w/k)*(h/k)*c;det=`${fq(w)}×${fq(h)} ${u} × ${c} قطعة`}const pr=+$("iPrice2").value||0;return{name:p.name,unit:p.unit,qty:Math.round(q*1000)/1000,price:pr,det,total:r2(q*pr)}}const q=+$("iQty").value||0,pr=+$("iPrice").value||0;return{name:p.name,unit:p.unit,qty:q,price:pr,det:"",total:r2(q*pr)}}
+function lineFromInputs(){const p=curItem();if(!p)return null;if(isArea(p.unit)){const w=+$("iW").value,h=+$("iH").value,c=+$("iC").value||1;const k=dimCm?100:1,u=dimCm?"سم":"م";let q=0,det="";if(w&&h){q=(w/k)*(h/k)*c;det=`${fq(w)}×${fq(h)} ${u} × ${c} قطعة`}const pr=+$("iPrice2").value||0;return{name:p.name,unit:p.unit,qty:Math.round(q*1000)/1000,price:pr,det,total:r2(q*pr),w,h,c,cm:dimCm}}const q=+$("iQty").value||0,pr=+$("iPrice").value||0;return{name:p.name,unit:p.unit,qty:q,price:pr,det:"",total:r2(q*pr)}}
 function calc(){const l=lineFromInputs();if(!l){$("iCalc").textContent="";return}$("iCalc").textContent=`${fq(l.qty)} ${l.unit} × ${fq(l.price)} ₪ = ${fmt(l.total)}`+(l.det?`  (${l.det})`:"")}
 ["iSel"].forEach(i=>$(i).addEventListener("change",onSel));
 ["iQty","iPrice","iW","iH","iC","iArea","iPrice2"].forEach(i=>$(i).addEventListener("input",()=>{if(["iW","iH","iC"].includes(i))$("iArea").value="";calc()}));
 function dayRec(){const d=$("fDate").value||today();return S.receipts.find(r=>r.date===d)}
-let busy=false;
+let busy=false;S.editIdx=null;
+function endEdit(){S.editIdx=null;$("addLine").textContent="+ أضف واحفظ";$("cancelEdit").hidden=true;$("iLabel").value="";onSel();renderLines()}
+$("cancelEdit").onclick=endEdit;
+function editLine(i){const r=dayRec();if(!r||!r.lines[i])return;const l=r.lines[i];let p=S.prices.find(x=>x.name===l.name&&x.unit===l.unit)||S.prices.find(x=>x.name===l.name);if(!p){p={id:"tmp"+uid(),name:l.name,unit:l.unit,price:l.price};S.prices.push(p);fillSelect()}$("iSel").value=p.id;onSel();$("iLabel").value=l.label||"";if(isArea(l.unit)){if(l.w&&l.h){setDim(l.cm!==false);$("iW").value=l.w;$("iH").value=l.h;$("iC").value=l.c||1}else{setDim(false);$("iW").value=l.qty;$("iH").value=1;$("iC").value=1}$("iPrice2").value=l.price}else{$("iQty").value=l.qty;$("iPrice").value=l.price}calc();S.editIdx=i;$("addLine").textContent="حفظ التعديل";$("cancelEdit").hidden=false;renderLines();$("iSel").scrollIntoView({behavior:"smooth",block:"center"})}
 async function saveDay(ls){const d=$("fDate").value||today();const old=dayRec();if(!ls.length){if(old)await delReceipt(old.id);return}await putReceipt({id:old?old.id:uid(),date:d,no:"",project:"",receiver:"",notes:"",lines:ls,total:r2(ls.reduce((a,l)=>a+(+l.total||0),0)),createdAt:old?old.createdAt:Date.now()})}
-$("addLine").onclick=async()=>{if(busy)return;const l=lineFromInputs();if(!l||!(l.qty>0)){toast("أدخل الكمية أو المقاس أولاً");return}l.label=$("iLabel").value.trim();const old=dayRec();const ls=(old?old.lines.map(x=>({...x})):[]).concat([l]);busy=true;$("addLine").disabled=true;try{await saveDay(ls);onSel();$("iLabel").value="";toast("تم الحفظ ✓")}catch(e){toast("ما انحفظ، جرّب كمان مرة")}busy=false;$("addLine").disabled=false;renderLines()};
-function renderLines(){const r=dayRec(),ls=r?r.lines:[];const b=$("lines");b.innerHTML=ls.length?ls.map((l,i)=>`<tr><td>${l.label?`<b>${esc(l.label)}</b><div class="hint" style="margin:0">${esc(l.name)}</div>`:esc(l.name)}${l.det?`<div class="hint" style="margin:0">${esc(l.det)}</div>`:""}</td><td class="n num">${fq(l.qty)} ${esc(l.unit)}</td><td class="n num">${fmt(l.price)}</td><td class="n num"><b>${fmt(l.total)}</b></td><td class="n"><button class="del" data-i="${i}" aria-label="حذف">حذف</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">ما في مطبوعات مسجلة بهذا اليوم</td></tr>`;b.querySelectorAll("button[data-i]").forEach(x=>x.onclick=async()=>{if(!(await ask("حذف هذا الصنف؟")))return;const i=+x.dataset.i;try{await saveDay(ls.filter((_,j)=>j!==i).map(y=>({...y})));toast("تم الحذف")}catch(e){toast("ما انحذف")}renderLines()});$("gTotal").textContent=fmt(ls.reduce((a,l)=>a+(+l.total||0),0))}
+$("addLine").onclick=async()=>{if(busy)return;const l=lineFromInputs();if(!l||!(l.qty>0)){toast("أدخل الكمية أو المقاس أولاً");return}l.label=$("iLabel").value.trim();const old=dayRec();const ls=old?old.lines.map(x=>({...x})):[];const editing=S.editIdx!=null&&S.editIdx<ls.length;if(editing)ls[S.editIdx]=l;else ls.push(l);busy=true;$("addLine").disabled=true;try{await saveDay(ls);endEdit();toast(editing?"تم حفظ التعديل ✓":"تم الحفظ ✓")}catch(e){toast("ما انحفظ، جرّب كمان مرة")}busy=false;$("addLine").disabled=false;renderLines()};
+function renderLines(){const r=dayRec(),ls=r?r.lines:[];const b=$("lines");b.innerHTML=ls.length?ls.map((l,i)=>`<tr><td>${l.label?`<b>${esc(l.label)}</b><div class="hint" style="margin:0">${esc(l.name)}</div>`:esc(l.name)}${l.det?`<div class="hint" style="margin:0">${esc(l.det)}</div>`:""}</td><td class="n num">${fq(l.qty)} ${esc(l.unit)}</td><td class="n num">${fmt(l.price)}</td><td class="n num"><b>${fmt(l.total)}</b></td><td class="n" style="white-space:nowrap"><button data-e="${i}">تعديل</button> <button class="del" data-i="${i}" aria-label="حذف">حذف</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">ما في مطبوعات مسجلة بهذا اليوم</td></tr>`;b.querySelectorAll("button[data-e]").forEach(x=>{if(+x.dataset.e===S.editIdx)x.closest("tr").style.background="light-dark(#eef4fc,#1d2430)";x.onclick=()=>editLine(+x.dataset.e)});b.querySelectorAll("button[data-i]").forEach(x=>x.onclick=async()=>{if(!(await ask("حذف هذا الصنف؟")))return;const i=+x.dataset.i;try{await saveDay(ls.filter((_,j)=>j!==i).map(y=>({...y})));if(S.editIdx!=null)endEdit();toast("تم الحذف")}catch(e){toast("ما انحذف")}renderLines()});$("gTotal").textContent=fmt(ls.reduce((a,l)=>a+(+l.total||0),0))}
 const DAYS=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 function dayName(s){if(!s)return"";const[y,m,d]=s.split("-").map(Number);return DAYS[new Date(y,m-1,d).getDay()]}
 function showDay(){$("fDay").textContent=dayName($("fDate").value)}
 $("fDate").addEventListener("input",showDay);$("fDate").addEventListener("change",showDay);
 function resetForm(){$("fDate").value=today();showDay();renderLines()}
-$("fDate").addEventListener("change",renderLines);
+$("fDate").addEventListener("change",()=>{if(S.editIdx!=null)endEdit();else renderLines()});
 
 
 
