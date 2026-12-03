@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>استلام المطبوعات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: formal, quiet, an official ledger for a relief foundation.
+   IDEA: a receipt book (دفتر سندات) from the print shop: numbered entries, ruled lines, one total.
+   PICTURE: the live receipt itself, with its large running total in shekels.
+   COLOUR and TYPE: white paper, black ink, one deep blue for actions; IBM Plex Sans Arabic.
+   LAYOUT: one calm column like a phone app, tabs fixed at the bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#0f1115);--paper:light-dark(#ffffff,#181b21);--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#5d6270,#9aa1ad);--line:light-dark(#dcdde0,#2c3038);--acc:light-dark(#0b4fa0,#6aa8f0);--accInk:light-dark(#fff,#0b1220);--bad:light-dark(#b42318,#f0857a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip;padding-bottom:84px}
+header{background:var(--paper);border-bottom:1px solid var(--line);padding:14px max(4vw,16px)}
+header h1{margin:0;font-size:21px;line-height:1.2}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+main{max-width:720px;margin:0 auto;padding:16px max(3vw,12px)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:17px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+textarea{min-height:64px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.full{grid-column:1/-1}
+button{font:inherit;font-size:15px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
+button.del{color:var(--bad)}
+button.wide{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);padding-top:10px;margin-top:10px}
+.total b{font-size:clamp(28px,8vw,40px);line-height:1.05;white-space:nowrap}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:end}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.calc{background:light-dark(#f2f6fb,#1d2430);border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+.rec{border-bottom:1px solid var(--line);padding:12px 0}
+.rec:last-child{border-bottom:0}
+.rec .top{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
+.rec .meta{color:var(--mute);font-size:13px}
+.rec .amt{font-weight:700;font-size:18px;white-space:nowrap}
+.rec .body{display:none;margin-top:8px}.rec.open .body{display:block}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:10px}
+.stat span{display:block;color:var(--mute);font-size:13px}.stat b{font-size:clamp(20px,6vw,28px);white-space:nowrap}
+nav{position:fixed;inset-inline:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;min-height:60px;font-size:14px;color:var(--mute);background:none;border-top:3px solid transparent}
+nav button.on{color:var(--acc);border-top-color:var(--acc);font-weight:700}
+.view{display:none}.view.on{display:block;animation:in .18s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.view.on{animation:none}}
+.note{font-size:13px;padding:8px 12px;border-radius:8px;background:light-dark(#fff6e0,#2d2611);margin-bottom:12px;display:none}
+.modal{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}.modal .card{max-width:400px;width:100%}
+.toast{position:fixed;bottom:90px;inset-inline:16px;margin:auto;max-width:360px;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:8px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast.on{opacity:1}
+.dateBar{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-inline-start:4px solid var(--acc);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+#fDay{font-size:24px;font-weight:700;line-height:1.2}
+.dateBar input{width:auto;max-width:170px}
+.empty{color:var(--mute);text-align:center;padding:18px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header><h1>استلام المطبوعات من المطبعة</h1><p>مؤسسة إنماء للإغاثة والإنماء — جميع الأسعار بالشيكل (₪)</p></header>
+<main>
+<div class="note" id="note"></div>
+
+<!-- استلام جديد -->
+<section class="view on" id="v-new">
+ <div class="dateBar">
+  <div><span class="hint" style="margin:0" id="formTitle">سند استلام جديد</span><div id="fDay"></div></div>
+  <input type="date" id="fDate" aria-label="التاريخ">
+  <input type="hidden" id="fNo"><input type="hidden" id="fRecv"><input type="hidden" id="fProj"><datalist id="projList"></datalist>
+ </div>
+ <div class="card">
+  <h2>إضافة صنف</h2>
+  <label for="iSel">الصنف</label>
+  <select id="iSel"></select>
+  <label for="iLabel" style="margin-top:10px">اسم البوستر / المطبوعة (اختياري)</label>
+  <input id="iLabel" placeholder="مثلاً: بوستر حملة الشتاء">
+  <div id="qtyBox" style="margin-top:10px">
+   <div class="grid"><div><label for="iQty">الكمية</label><input id="iQty" type="number" inputmode="decimal" min="0" step="any" value="1"></div>
+   <div><label for="iPrice">سعر الوحدة ₪</label><input id="iPrice" type="number" inputmode="decimal" min="0" step="any"></div></div>
+  </div>
+  <div id="areaBox" style="margin-top:10px;display:none">
+   <div class="row" style="margin-bottom:8px"><span class="hint" style="margin:0">المقاس بـ:</span><button type="button" id="uCm" class="pri">سنتيمتر</button><button type="button" id="uM">متر</button></div>
+   <div class="g3"><div><label for="iW" id="lW">العرض (سم)</label><input id="iW" type="number" inputmode="decimal" min="0" step="any"></div>
+   <div><label for="iH" id="lH">الطول (سم)</label><input id="iH" type="number" inputmode="decimal" min="0" step="any"></div>
+   <div><label for="iC">عدد القطع</label><input id="iC" type="number" inputmode="numeric" min="1" step="1" value="1"></div></div>
+   <input id="iArea" type="hidden"><input id="iPrice2" type="hidden">
+  </div>
+  <div class="calc" id="iCalc"></div>
+  <button class="pri wide" id="addLine" style="margin-top:10px">+ أضف للسند</button>
+ </div>
+ <div class="card">
+  <h2>أصناف السند</h2>
+  <table class="stack"><thead><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">المجموع</th><th></th></tr></thead><tbody id="lines"></tbody></table>
+  <div class="total"><span>الإجمالي</span><b class="num" id="gTotal">0 ₪</b></div>
+  <label for="fNotes" style="margin-top:12px">ملاحظات</label><textarea id="fNotes"></textarea>
+  <div class="row" style="margin-top:12px"><button class="pri" id="save" style="flex:1">حفظ السند</button><button id="clear">تفريغ</button></div>
+ </div>
+</section>
+
+<!-- السجل -->
+<section class="view" id="v-log">
+ <div class="card">
+  <div class="grid"><div><label for="lMonth">الشهر</label><input type="month" id="lMonth"></div><div><label for="lQ">بحث</label><input id="lQ" placeholder="صنف أو اسم بوستر…"></div></div>
+  <p class="hint" id="lSum"></p>
+  <div id="log"></div>
+ </div>
+</section>
+
+<!-- الأسعار -->
+<section class="view" id="v-prices">
+ <div class="card">
+  <h2>قائمة أسعار المطبعة</h2>
+  <p class="hint">عدّل السعر أو أضف صنف جديد، وبعدين اضغط حفظ. تعديل الأسعار ما بغيّر السندات القديمة.</p>
+  <table class="stack"><thead><tr><th>الصنف</th><th>الوحدة</th><th class="n">السعر ₪</th><th></th></tr></thead><tbody id="pBody"></tbody></table>
+  <div class="row" style="margin-top:12px"><button id="pAdd">+ صنف جديد</button><button class="pri" id="pSave" style="flex:1">حفظ الأسعار</button></div>
+ </div>
+</section>
+
+<!-- التقارير -->
+<section class="view" id="v-rep">
+ <div class="card">
+  <h2>تقرير المطبوعات</h2>
+  <div class="grid"><div><label for="rFrom">من تاريخ</label><input type="date" id="rFrom"></div><div><label for="rTo">إلى تاريخ</label><input type="date" id="rTo"></div></div>
+  <div class="stats" style="margin-top:12px"><div class="stat"><span>إجمالي المستحق للمطبعة</span><b class="num" id="rTot">0 ₪</b></div><div class="stat"><span>عدد السندات</span><b class="num" id="rCnt">0</b></div></div>
+  <h2>حسب الصنف</h2>
+  <table class="stack"><thead><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">المبلغ</th></tr></thead><tbody id="rItems"></tbody></table>
+  <table hidden><tbody id="rProj"></tbody></table>
+  <div class="row" style="margin-top:14px"><button class="pri" id="rCsv" style="flex:1">تنزيل Excel (CSV)</button><button id="rCopy">نسخ كنص</button></div>
+ </div>
+</section>
+</main>
+
+<nav><button class="on" data-v="new">استلام جديد</button><button data-v="log">السجل</button><button data-v="prices">الأسعار</button><button data-v="rep">التقارير</button></nav>
+
+<div class="modal" id="modal"><div class="card"><p id="mText" style="margin-top:0"></p><div class="row"><button class="pri" id="mYes" style="flex:1">نعم</button><button id="mNo" style="flex:1">إلغاء</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const DEFAULT_PRICES=[
+ ["جاليهات سليكون","وحدة",120],["جاليهات فسفور","جاليه",60],["ورق برستول","م²",43],["ورق A4 أبيض وأسود","وحدة",0.2],
+ ["ورق مقوّى ملوّن","وحدة",3],["ورق فوتو","وحدة",10],["ورق A4 ملصق","وحدة",3],["ورق عادي ملوّن A4","وحدة",1],
+ ["سند قبض أصل وصورة","وحدة",25],["سند صرف أصل وصورة","وحدة",25],["جاليهات تطريز","وحدة",150],["دفتر طلبية","وحدة",25],
+ ["دفتر فواتير","وحدة",25],["بنر بلوك","م²",300],["بنر","م²",150],["ملصق","م²",130],["ملصق بلوك","م²",300],
+ ["مظروف 23×11","وحدة",1],["ملصق شفاف","م²",120],["فوم بورد نص سم","وحدة",50]
+].map((r,i)=>({id:"p"+(i+1),name:r[0],unit:r[1],price:r[2]}));
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2=n=>Math.round((+n||0)*100)/100;
+const fmt=n=>r2(n).toLocaleString("en",{maximumFractionDigits:2})+" ₪";
+const fq=n=>(+n||0).toLocaleString("en",{maximumFractionDigits:3});
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const isArea=u=>u==="م²";
+
+let db=null,downloads=null;
+const S={prices:DEFAULT_PRICES.slice(),receipts:[],lines:[],editId:null,pDirty:false};
+
+// local cache (fallback / quick start)
+const L={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+S.receipts=L.get("pr_receipts",[]);S.prices=L.get("pr_prices",S.prices);
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)}
+function ask(t){return new Promise(res=>{$("mText").textContent=t;$("modal").classList.add("on");const done=v=>{$("modal").classList.remove("on");$("mYes").onclick=$("mNo").onclick=null;res(v)};$("mYes").onclick=()=>done(true);$("mNo").onclick=()=>done(false)})}
+function note(t){const n=$("note");n.textContent=t||"";n.style.display=t?"block":"none"}
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+function show(v){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));if(v==="log")renderLog();if(v==="prices")renderPrices();if(v==="rep")renderRep();window.scrollTo(0,0)}
+
+// ---------- new receipt ----------
+function fillSelect(){const cur=$("iSel").value;$("iSel").innerHTML=S.prices.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} — ${fq(p.price)} ₪ / ${esc(p.unit)}</option>`).join("");if(S.prices.some(p=>p.id===cur))$("iSel").value=cur;onSel()}
+function curItem(){return S.prices.find(p=>p.id===$("iSel").value)}
+function onSel(){const p=curItem();if(!p)return;const a=isArea(p.unit);$("areaBox").style.display=a?"block":"none";$("qtyBox").style.display=a?"none":"block";$("iPrice").value=p.price;$("iPrice2").value=p.price;$("iArea").value="";$("iW").value="";$("iH").value="";$("iC").value=1;$("iQty").value=1;calc()}
+let dimCm=true;
+function setDim(cm){dimCm=cm;$("uCm").classList.toggle("pri",cm);$("uM").classList.toggle("pri",!cm);$("lW").textContent=cm?"العرض (سم)":"العرض (م)";$("lH").textContent=cm?"الطول (سم)":"الطول (م)";calc()}
+$("uCm").onclick=()=>setDim(true);$("uM").onclick=()=>setDim(false);
+function lineFromInputs(){const p=curItem();if(!p)return null;if(isArea(p.unit)){const w=+$("iW").value,h=+$("iH").value,c=+$("iC").value||1;const k=dimCm?100:1,u=dimCm?"سم":"م";let q=0,det="";if(w&&h){q=(w/k)*(h/k)*c;det=`${fq(w)}×${fq(h)} ${u} × ${c} قطعة`}const pr=+$("iPrice2").value||0;return{name:p.name,unit:p.unit,qty:Math.round(q*1000)/1000,price:pr,det,total:r2(q*pr)}}const q=+$("iQty").value||0,pr=+$("iPrice").value||0;return{name:p.name,unit:p.unit,qty:q,price:pr,det:"",total:r2(q*pr)}}
+function calc(){const l=lineFromInputs();if(!l){$("iCalc").textContent="";return}$("iCalc").textContent=`${fq(l.qty)} ${l.unit} × ${fq(l.price)} ₪ = ${fmt(l.total)}`+(l.det?`  (${l.det})`:"")}
+["iSel"].forEach(i=>$(i).addEventListener("change",onSel));
+["iQty","iPrice","iW","iH","iC","iArea","iPrice2"].forEach(i=>$(i).addEventListener("input",()=>{if(["iW","iH","iC"].includes(i))$("iArea").value="";calc()}));
+$("addLine").onclick=()=>{const l=lineFromInputs();if(!l||!(l.qty>0)){toast("أدخل الكمية أو المقاس أولاً");return}l.label=$("iLabel").value.trim();S.lines.push(l);renderLines();onSel();$("iLabel").value="";toast("تمت الإضافة")};
+function renderLines(){const b=$("lines");b.innerHTML=S.lines.length?S.lines.map((l,i)=>`<tr><td>${l.label?`<b>${esc(l.label)}</b><div class="hint" style="margin:0">${esc(l.name)}</div>`:esc(l.name)}${l.det?`<div class="hint" style="margin:0">${esc(l.det)}</div>`:""}</td><td class="n num">${fq(l.qty)} ${esc(l.unit)}</td><td class="n num">${fmt(l.price)}</td><td class="n num"><b>${fmt(l.total)}</b></td><td class="n"><button class="del" data-i="${i}" aria-label="حذف">حذف</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">لسا ما أضفت أصناف</td></tr>`;b.querySelectorAll("button[data-i]").forEach(x=>x.onclick=()=>{S.lines.splice(+x.dataset.i,1);renderLines()});$("gTotal").textContent=fmt(S.lines.reduce((a,l)=>a+l.total,0))}
+const DAYS=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+function dayName(s){if(!s)return"";const[y,m,d]=s.split("-").map(Number);return DAYS[new Date(y,m-1,d).getDay()]}
+function showDay(){$("fDay").textContent=dayName($("fDate").value)}
+$("fDate").addEventListener("input",showDay);$("fDate").addEventListener("change",showDay);
+function resetForm(){S.lines=[];S.editId=null;$("fDate").value=today();$("fNo").value="";$("fProj").value="";$("fNotes").value="";$("formTitle").textContent="سند استلام جديد";$("save").textContent="حفظ السند";renderLines();showDay()}
+$("clear").onclick=async()=>{if(S.lines.length&&!(await ask("بدك تفرّغ السند الحالي؟")))return;resetForm()};
+$("save").onclick=async()=>{if(!S.lines.length){toast("أضف صنف واحد على الأقل");return}const old=S.editId&&S.receipts.find(r=>r.id===S.editId);const r={id:S.editId||uid(),date:$("fDate").value||today(),no:$("fNo").value.trim(),project:$("fProj").value.trim(),receiver:$("fRecv").value.trim(),notes:$("fNotes").value.trim(),lines:S.lines.map(l=>({...l})),total:r2(S.lines.reduce((a,l)=>a+l.total,0)),createdAt:old?old.createdAt:Date.now()};L.set("pr_recv",r.receiver);$("save").disabled=true;try{await putReceipt(r);toast(S.editId?"تم تعديل السند":"تم حفظ السند");resetForm()}catch(e){toast("ما انحفظ: "+(e&&e.code||"خطأ"))}$("save").disabled=false};
+
+// ---------- storage ----------
+async function putReceipt(r){if(db){await db.collection("receipts").doc(r.id).set(r)}else{const i=S.receipts.findIndex(x=>x.id===r.id);if(i>=0)S.receipts[i]=r;else S.receipts.push(r);L.set("pr_receipts",S.receipts);refresh()}}
+async function delReceipt(id){if(db){await db.collection("receipts").doc(id).delete()}else{S.receipts=S.receipts.filter(x=>x.id!==id);L.set("pr_receipts",S.receipts);refresh()}}
+async function putPrices(items){if(db){await db.doc("config/prices").set({items})}else{S.prices=items;L.set("pr_prices",items);refresh()}}
+function sorted(){return S.receipts.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0))}
+function refresh(){fillSelect();$("projList").innerHTML=[...new Set(S.receipts.map(r=>r.project).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");const v=document.querySelector(".view.on").id;if(v==="v-log")renderLog();if(v==="v-rep")renderRep();if(v==="v-prices"&&!S.pDirty)renderPrices()}
+
+// ---------- log ----------
+$("lMonth").value=today().slice(0,7);
+$("lMonth").oninput=$("lQ").oninput=renderLog;
+function recText(r){return `استلام مطبوعات — ${dayName(r.date)} ${r.date}\n`+r.lines.map(l=>`- ${l.label?l.label+" ("+l.name+")":l.name}${l.det?" ["+l.det+"]":""}: ${fq(l.qty)} ${l.unit} × ${fq(l.price)} = ${fq(l.total)} ₪`).join("\n")+`\nالإجمالي: ${fmt(r.total)}${r.notes?"\nملاحظات: "+r.notes:""}`}
+function renderLog(){const m=$("lMonth").value,q=$("lQ").value.trim();const list=sorted().filter(r=>(!m||(r.date||"").startsWith(m))&&(!q||JSON.stringify(r).includes(q)));$("lSum").textContent=`${list.length} سند — المجموع ${fmt(list.reduce((a,r)=>a+(+r.total||0),0))}`;
+$("log").innerHTML=list.length?list.map(r=>`<div class="rec" data-id="${esc(r.id)}"><div class="top"><div><b>${esc(dayName(r.date))} ${esc(r.date)}</b><div class="meta">${r.lines.length} صنف</div></div><div class="amt num">${fmt(r.total)}</div></div><div class="body"><table><tbody>${r.lines.map(l=>`<tr><td>${l.label?`<b>${esc(l.label)}</b> · `:""}${esc(l.name)}${l.det?` <span class="meta">(${esc(l.det)})</span>`:""}</td><td class="n num">${fq(l.qty)} ${esc(l.unit)}</td><td class="n num">${fmt(l.total)}</td></tr>`).join("")}</tbody></table>${r.notes?`<p class="hint">${esc(r.notes)}</p>`:""}<div class="row" style="margin-top:8px"><button data-a="edit">تعديل</button><button data-a="copy">نسخ</button><button class="del" data-a="del">حذف</button></div></div></div>`).join(""):`<div class="empty">ما في سندات لهالشهر</div>`;
+$("log").querySelectorAll(".rec").forEach(el=>{const r=S.receipts.find(x=>x.id===el.dataset.id);el.querySelector(".top").onclick=()=>el.classList.toggle("open");el.querySelectorAll("button").forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a==="edit"){S.editId=r.id;S.lines=r.lines.map(l=>({...l}));$("fDate").value=r.date;$("fNo").value=r.no||"";$("fProj").value=r.project||"";$("fRecv").value=r.receiver||"";$("fNotes").value=r.notes||"";$("formTitle").textContent="تعديل سند "+r.date;$("save").textContent="حفظ التعديل";renderLines();showDay();show("new")}if(a==="copy"){try{await navigator.clipboard.writeText(recText(r));toast("تم النسخ")}catch(e){toast("ما زبط النسخ")}}if(a==="del"&&await ask("حذف هذا السند نهائياً؟")){try{await delReceipt(r.id);toast("تم الحذف")}catch(e){toast("ما انحذف")}}})})}
+
+// ---------- prices ----------
+let pEdit=[];
+function renderPrices(){pEdit=S.prices.map(p=>({...p}));S.pDirty=false;drawPrices()}
+function drawPrices(){$("pBody").innerHTML=pEdit.map((p,i)=>`<tr><td><input data-i="${i}" data-k="name" value="${esc(p.name)}"></td><td><select data-i="${i}" data-k="unit">${["وحدة","م²","جاليه","دفتر","علبة"].concat(["وحدة","م²","جاليه","دفتر","علبة"].includes(p.unit)?[]:[p.unit]).map(u=>`<option${u===p.unit?" selected":""}>${esc(u)}</option>`).join("")}</select></td><td class="n"><input data-i="${i}" data-k="price" type="number" inputmode="decimal" step="any" min="0" value="${esc(p.price)}" style="text-align:end"></td><td class="n"><button class="del" data-x="${i}">حذف</button></td></tr>`).join("");
+$("pBody").querySelectorAll("[data-k]").forEach(e=>e.oninput=e.onchange=()=>{const p=pEdit[+e.dataset.i];p[e.dataset.k]=e.dataset.k==="price"?+e.value:e.value;S.pDirty=true});
+$("pBody").querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{if(await ask("حذف الصنف من القائمة؟")){pEdit.splice(+b.dataset.x,1);S.pDirty=true;drawPrices()}})}
+$("pAdd").onclick=()=>{pEdit.push({id:"p"+uid(),name:"",unit:"وحدة",price:0});S.pDirty=true;drawPrices();const ins=$("pBody").querySelectorAll('input[data-k="name"]');ins[ins.length-1].focus()};
+$("pSave").onclick=async()=>{const items=pEdit.filter(p=>p.name.trim()).map(p=>({id:p.id,name:p.name.trim(),unit:p.unit,price:r2(p.price)}));try{await putPrices(items);S.pDirty=false;toast("تم حفظ الأسعار")}catch(e){toast("ما انحفظت الأسعار")}};
+
+// ---------- report ----------
+const t0=today();$("rFrom").value=t0.slice(0,8)+"01";$("rTo").value=t0;
+$("rFrom").oninput=$("rTo").oninput=renderRep;
+function repData(){const f=$("rFrom").value,t=$("rTo").value;const list=sorted().filter(r=>(!f||r.date>=f)&&(!t||r.date<=t));const items={},proj={};list.forEach(r=>{const pk=r.project||"بدون مشروع";proj[pk]=proj[pk]||{n:0,t:0};proj[pk].n++;proj[pk].t+=+r.total||0;r.lines.forEach(l=>{const k=l.name+"|"+l.unit;items[k]=items[k]||{name:l.name,unit:l.unit,q:0,t:0};items[k].q+=+l.qty||0;items[k].t+=+l.total||0})});return{list,items:Object.values(items).sort((a,b)=>b.t-a.t),proj:Object.entries(proj).sort((a,b)=>b[1].t-a[1].t),total:list.reduce((a,r)=>a+(+r.total||0),0)}}
+function renderRep(){const d=repData();$("rTot").textContent=fmt(d.total);$("rCnt").textContent=d.list.length;$("rItems").innerHTML=d.items.length?d.items.map(i=>`<tr><td>${esc(i.name)}</td><td class="n num">${fq(i.q)} ${esc(i.unit)}</td><td class="n num">${fmt(i.t)}</td></tr>`).join(""):`<tr><td colspan="3" class="empty">لا يوجد</td></tr>`;$("rProj").innerHTML=d.proj.length?d.proj.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n num">${v.n}</td><td class="n num">${fmt(v.t)}</td></tr>`).join(""):`<tr><td colspan="3" class="empty">لا يوجد</td></tr>`}
+function csvCell(v){v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+$("rCsv").onclick=async()=>{const d=repData();const rows=[["اليوم","التاريخ","الصنف","اسم البوستر","الوحدة","الكمية","سعر الوحدة","المجموع","تفاصيل المقاس","ملاحظات"]];d.list.slice().reverse().forEach(r=>r.lines.forEach(l=>rows.push([dayName(r.date),r.date,l.name,l.label||"",l.unit,l.qty,l.price,l.total,l.det,r.notes])));rows.push([],["","","الإجمالي","","","","",r2(d.total)]);const csv="﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");const name=`مطبوعات_${$("rFrom").value}_${$("rTo").value}.csv`;if(!downloads){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}catch(e){toast("التنزيل مش متاح هون — استخدم نسخ كنص")}return}try{await downloads.save({filename:name,data:csv})}catch(e){toast("انلغى التنزيل")}};
+$("rCopy").onclick=async()=>{const d=repData();const t=`تقرير مطبوعات من ${$("rFrom").value} إلى ${$("rTo").value}\nعدد السندات: ${d.list.length}\nالإجمالي: ${fmt(d.total)}\n\nحسب الصنف:\n`+d.items.map(i=>`- ${i.name}: ${fq(i.q)} ${i.unit} = ${fmt(i.t)}`).join("\n")+`\n\nحسب المشروع:\n`+d.proj.map(([k,v])=>`- ${k}: ${v.n} سند = ${fmt(v.t)}`).join("\n");try{await navigator.clipboard.writeText(t);toast("تم النسخ")}catch(e){toast("ما زبط النسخ")}};
+
+// ---------- start ----------
+resetForm();refresh();
+const C=window.claude;
+if(C&&C.use){
+ C.use("downloads").then(d=>{downloads=d});
+ C.use("db").then(d=>{
+  if(!d){note("الحفظ على هذا الجهاز فقط (التخزين المشترك مش متاح هلأ).");return}
+  db=d;let loaded=false;const timer=setTimeout(()=>{if(!loaded)note("جاري الاتصال بالتخزين… البيانات المعروضة ممكن تكون قديمة.")},10000);
+  db.collection("receipts").onSnapshot(s=>{S.receipts=s.docs.map(x=>({...x.data(),id:x.id}));L.set("pr_receipts",S.receipts);if(!s.metadata.fromCache){loaded=true;clearTimeout(timer);note("")}refresh()},e=>{clearTimeout(timer);note("تعذّر الوصول للسجل المحفوظ.")});
+  db.doc("config/prices").onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().items)&&s.data().items.length){S.prices=s.data().items.map(p=>({...p}));L.set("pr_prices",S.prices)}refresh()},()=>{});
+ });
+}else{note("الحفظ على هذا الجهاز فقط.")}
+}
+</script>
+</body>
+</html>
