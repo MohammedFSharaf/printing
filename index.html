@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>استلام المطبوعات</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b4fa0">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المطبوعات">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -70,7 +76,7 @@ nav button.on{color:var(--acc);border-top-color:var(--acc);font-weight:700}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
-<header><h1>استلام المطبوعات من المطبعة</h1><p>مؤسسة إنماء للإغاثة والإنماء — جميع الأسعار بالشيكل (₪)</p></header>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h1>استلام المطبوعات من المطبعة</h1><p>مؤسسة إنماء للإغاثة والإنماء — جميع الأسعار بالشيكل (₪)</p></div><button class="pri" id="install" hidden>تثبيت التطبيق</button></header>
 <main>
 <div class="note" id="note"></div>
 
@@ -235,6 +241,13 @@ function renderRep(){const d=repData();$("rTot").textContent=fmt(d.total);$("rCn
 function csvCell(v){v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 $("rCsv").onclick=async()=>{const d=repData();const rows=[["اليوم","التاريخ","الصنف","اسم البوستر","الوحدة","الكمية","سعر الوحدة","المجموع","تفاصيل المقاس","ملاحظات"]];d.list.slice().reverse().forEach(r=>r.lines.forEach(l=>rows.push([dayName(r.date),r.date,l.name,l.label||"",l.unit,l.qty,l.price,l.total,l.det,r.notes])));rows.push([],["","","الإجمالي","","","","",r2(d.total)]);const csv="﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");const name=`مطبوعات_${$("rFrom").value}_${$("rTo").value}.csv`;if(!downloads){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}catch(e){toast("التنزيل مش متاح هون — استخدم نسخ كنص")}return}try{await downloads.save({filename:name,data:csv})}catch(e){toast("انلغى التنزيل")}};
 $("rCopy").onclick=async()=>{const d=repData();const t=`تقرير مطبوعات من ${$("rFrom").value} إلى ${$("rTo").value}\nعدد السندات: ${d.list.length}\nالإجمالي: ${fmt(d.total)}\n\nحسب الصنف:\n`+d.items.map(i=>`- ${i.name}: ${fq(i.q)} ${i.unit} = ${fmt(i.t)}`).join("\n")+`\n\nحسب المشروع:\n`+d.proj.map(([k,v])=>`- ${k}: ${v.n} سند = ${fmt(v.t)}`).join("\n");try{await navigator.clipboard.writeText(t);toast("تم النسخ")}catch(e){toast("ما زبط النسخ")}};
+
+// ---------- install as app (GitHub Pages) ----------
+let deferred=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
+$("install").onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$("install").hidden=true};
+window.addEventListener("appinstalled",()=>{$("install").hidden=true;toast("تم تثبيت التطبيق")});
+if("serviceWorker" in navigator&&location.hostname.endsWith("github.io")){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 
 // ---------- start ----------
 resetForm();refresh();
